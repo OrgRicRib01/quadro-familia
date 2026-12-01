@@ -3,7 +3,7 @@ var WXC={0:['☀️','Céu limpo'],1:['🌤️','Pouco nublado'],2:['⛅','Parci
   51:['🌦️','Chuvisco fraco'],53:['🌦️','Chuvisco'],55:['🌧️','Chuvisco forte'],56:['🌧️','Chuvisco gelado'],57:['🌧️','Chuvisco gelado'],61:['🌦️','Chuva fraca'],63:['🌧️','Chuva'],65:['🌧️','Chuva forte'],
   66:['🌧️','Chuva gelada'],67:['🌧️','Chuva gelada'],71:['🌨️','Neve fraca'],73:['🌨️','Neve'],75:['❄️','Neve forte'],77:['🌨️','Granizo fino'],80:['🌦️','Aguaceiros'],81:['🌧️','Aguaceiros'],82:['⛈️','Aguaceiros fortes'],
   85:['🌨️','Aguaceiros de neve'],86:['🌨️','Aguaceiros de neve'],95:['⛈️','Trovoada'],96:['⛈️','Trovoada com granizo'],99:['⛈️','Trovoada com granizo']};
-var FW=[['clock','Relógio e data','A hora grande e a data'],['wx','Tempo','Temperatura, chuva, nascer e pôr do sol'],['radio','Rádio','A primeira das tuas rádios'],['votd','Versículo do dia','YouVersion'],['spotify','Spotify','Playlists, álbuns e podcasts']];
+var FW=[['clock','Relógio e data','A hora grande e a data'],['wx','Tempo','Temperatura, chuva, nascer e pôr do sol'],['radio','Rádio','A primeira das tuas rádios'],['votd','Versículo do dia','YouVersion · ou o plano de leitura (ex.: Advento) nos dias dele'],['spotify','Spotify','Playlists, álbuns e podcasts']];
 var SH={st:null,at:0,busy:false,err:'',poll:null};
 var IC_GATE='<svg class="ic-gate" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v15M21 5v15M3 8h18M3 17h18" stroke-width="2"/><path d="M6.5 8v9M10 8v9M13.5 8v9M17 8v9" stroke-width="1.6"/><path d="M6.5 8l1-2.5 1 2.5M10 8l1-2.5 1 2.5M13.5 8l1-2.5 1 2.5" stroke-width="1.3"/></svg>';
 var IC_GARAGE='<svg class="ic-gate" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6v10H3z" stroke-width="2"/><path d="M6.5 20v-8h11v8M6.5 14.5h11M6.5 17h11" stroke-width="1.6"/></svg>';
@@ -101,6 +101,7 @@ function handleWriteError(e){
   db.doc('config/youversion').onSnapshot(s=>{S.yv=s.exists?s.data():{};votdLoad(false)},()=>{});
   db.doc('config/frame').onSnapshot(s=>{S.fw=s.exists?s.data():{};if(S.wall)renderWall()},()=>{});
   db.doc('config/spotify').onSnapshot(s=>{S.spotify=s.exists?s.data():{items:[]};if(S.wall&&!overlay.innerHTML)renderWall()},()=>{});
+  db.doc('config/plan').onSnapshot(s=>{S.plan=s.exists?s.data():{};if(S.wall&&!overlay.innerHTML)renderWall()},()=>{});
   db.doc('config/workmode').onSnapshot(s=>{S.workmode=s.exists?s.data():{};render()},()=>{});
   db.doc('config/forno').onSnapshot(s=>{S.forno=s.exists?s.data():{};if(S.wall&&S.wallView==='casa'&&!overlay.innerHTML)renderWall()},()=>{});
   db.doc('config/shelly').onSnapshot(s=>{S.shelly=s.exists?s.data():{};if(S.wall&&S.wallView==='casa')renderWall()},()=>{});
@@ -2416,7 +2417,7 @@ async function votdLoad(force){const c=yvCfg();if(!c.key||!c.bible||c.off)return
     VOTD={key,ref:p.reference||ref,text:stripHtml(p.content||p.text||''),bible:c.bibleName||'',at:Date.now()};lsSet('fam.votd',JSON.stringify(VOTD));S.yvErr=''}
   catch(e){console.warn('YouVersion',e);S.yvErr=e.status===401||e.status===403?'A chave da YouVersion não foi aceite.':(e instanceof TypeError?'A YouVersion não respondeu (rede ou bloqueio do browser).':'Versículo indisponível: '+e.message)}
   votdBusy=false;if(S.wall&&S.wallView==='moldura'&&!overlay.innerHTML&&!S.dragging)renderWall()}
-function votdWidget(){const c=yvCfg();if(!c.key||!c.bible||c.off)return '';votdLoad(false);
+function votdWidget(){const pw=planWidget();if(pw)return pw;const c=yvCfg();if(!c.key||!c.bible||c.off)return '';votdLoad(false);
   if(!VOTD||VOTD.key!==TODAY+'|'+c.bible)return S.yvErr?`<div class="votd"><small>Versículo do dia</small><span class="muted">${esc(S.yvErr)}</span></div>`:'';
   return `<button class="votd" data-votd><small>📖 Versículo do dia</small><span class="votd-t">“${esc(VOTD.text)}”</span><b>${esc(VOTD.ref)}${VOTD.bible?' · '+esc(VOTD.bible):''}</b></button>`}
 function yvSheet(){const c=yvCfg();
@@ -2448,13 +2449,14 @@ function frameSheet(){
     ${FW.map(([k,l,s])=>`<label class="cfg-tog"><span><b>${l}</b><small>${s}${k==='votd'&&!yvCfg().key?' · ainda não configurado':''}</small></span><input type="checkbox" role="switch" name="fw_${k}" ${fw(k)?'checked':''}></label>`).join('')}</div>
     <div class="cfg">
       <button type="button" class="cfg-it" data-fcfg="votd"><span class="cfg-ic">📖</span><span style="flex:1;min-width:0"><b>Versículo do dia</b><small>Chave da YouVersion e versão da Bíblia${yvCfg().key?' · ligado':''}</small></span><span class="fd-chev">›</span></button>
+      <button type="button" class="cfg-it" data-fcfg="plano"><span class="cfg-ic">🕯️</span><span style="flex:1;min-width:0"><b>Plano de leitura (Advento)</b><small>${planDays().length?esc(planCfg().title||'Plano')+' · '+planDays().length+' dias'+(planCfg().off?' · desligado':''):'Carregar um plano em PDF'}</small></span><span class="fd-chev">›</span></button>
       <button type="button" class="cfg-it" data-fcfg="spotify"><span class="cfg-ic">♫</span><span style="flex:1;min-width:0"><b>Spotify</b><small>${(spCfg().items||[]).length?(spCfg().items.length)+' guardados':'Juntar playlists, álbuns ou podcasts'}</small></span><span class="fd-chev">›</span></button>
       <button type="button" class="cfg-it" data-fcfg="fotos"><span class="cfg-ic">🖼︎</span><span style="flex:1;min-width:0"><b>Fotografias e tempo entre fotografias</b><small>${S.photos.length} fotografias · ${photoSec()} s</small></span><span class="fd-chev">›</span></button>
       <button type="button" class="cfg-it" data-fcfg="tempo"><span class="cfg-ic">⛅</span><span style="flex:1;min-width:0"><b>Localidade do tempo</b><small>${esc(wxPlace().name)}</small></span><span class="fd-chev">›</span></button>
       <button type="button" class="cfg-it" data-fcfg="pos"><span class="cfg-ic">↺</span><span style="flex:1;min-width:0"><b>Repor a posição dos widgets</b><small>Voltam ao sítio original neste ecrã</small></span></button>
     </div>`,{saveLabel:'Guardar',onSave:f=>{const o={};FW.forEach(([k])=>o[k]=!!f.elements['fw_'+k].checked);S.fw=o;if(S.db)S.db.doc('config/frame').set(o).catch(handleWriteError);if(S.wall)renderWall();toast('Moldura atualizada')}});
   f.addEventListener('click',e=>{const b=e.target.closest('[data-fcfg]');if(!b)return;const k=b.dataset.fcfg;
-    if(k==='votd')yvSheet();else if(k==='spotify')spSheet();else if(k==='fotos')wallSettings();else if(k==='tempo')wxSheet();else if(k==='pos'){lsSet('fam.wpos','{}');toast('Widgets repostos');if(S.wall)renderWall()}});
+    if(k==='votd')yvSheet();else if(k==='plano')planSheet();else if(k==='spotify')spSheet();else if(k==='fotos')wallSettings();else if(k==='tempo')wxSheet();else if(k==='pos'){lsSet('fam.wpos','{}');toast('Widgets repostos');if(S.wall)renderWall()}});
 }
 
 /* ---------- Casa: Shelly Cloud ---------- */
@@ -2983,4 +2985,83 @@ function wmSheet(){
         c.weeks=Array.from({length:n},(_,i)=>w[i]?w[i]:[...w[0]]);if(!c.start)c.start=iso(wmMon(TODAY))}
       redraw()}
     else if(s.dataset.wmstart&&s.value){st[s.dataset.wmstart].start=iso(wmMon(s.value))}});
+}
+
+/* ---------- Plano de leitura (ex.: Advento) a partir de um PDF ---------- */
+// O texto do plano fica só no Firestore da família (config/plan), nunca no repositório.
+async function planLines(pdf){
+  const out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const pg=await pdf.getPage(p),tc=await pg.getTextContent();
+    const rows=[];let cur=null;
+    tc.items.forEach(it=>{const y=Math.round(it.transform[5]),h=Math.abs(it.transform[3])||it.height||10;
+      if(!cur||Math.abs(cur.y-y)>h*0.5){cur={y,h,s:''};rows.push(cur)}
+      cur.s+=it.str;if(it.hasEOL)cur=null});
+    const rs=rows.map(r=>({...r,s:r.s.replace(/\s+/g,' ').trim()})).filter(r=>r.s);
+    const gaps=[];for(let i=1;i<rs.length;i++)gaps.push(rs[i-1].y-rs[i].y);
+    const med=gaps.filter(g=>g>0).sort((a,b)=>a-b)[Math.floor(gaps.length/2)]||14;
+    rs.forEach((r,i)=>{if(/^\d{1,3}$/.test(r.s))return;out.push({s:r.s,para:i===0||(rs[i-1].y-r.y)>med*1.2,page:p})});
+  }
+  return out;
+}
+var PLAN_MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function planParse(lines,year){
+  const hre=new RegExp('^(\\d{1,2})\\s+de\\s+('+PLAN_MES.join('|')+')\\s*[-–—:]\\s*(.+)$','i');
+  const days=[];let cur=null,stop=false;
+  for(const L of lines){
+    if(/\.{5,}/.test(L.s))continue; // índice
+    const m=L.s.match(hre);
+    if(m){const mo=PLAN_MES.indexOf(m[2].toLowerCase())+1;
+      cur={d:year+'-'+String(mo).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0'),t:m[3].trim(),p:[]};days.push(cur);continue}
+    if(!cur)continue;
+    if(/^[A-ZÀ-Ú0-9 ,.'’:–-]{8,}$/.test(L.s)&&!/[a-zà-ú]/.test(L.s)){cur=null;continue} // título em maiúsculas (ex.: CONSIDERAÇÕES FINAIS) fecha o último dia
+    if(L.para||!cur.p.length)cur.p.push(L.s);
+    else{const a=cur.p[cur.p.length-1];cur.p[cur.p.length-1]=/[a-zà-ú]-$/i.test(a)&&!/\s-$/.test(a)?a.slice(0,-1)+L.s:a+' '+L.s}
+  }
+  return days.filter(x=>x.p.length).map(x=>{const txt=x.p.join('\n\n');
+    const re=/[“"]([^”"]{25,420})[”"][.,]?\s*\(([^)]{2,40}\d[^)]{0,20})\)/g,all=[];let m;while((m=re.exec(txt)))all.push({v:m[1].trim(),r:m[2].trim().replace(/\s*-\s*/g,'-'),own:m.index===0||txt[m.index-1]==='\n'});
+    const v=all.find(z=>z.own)||all[0];
+    return {d:x.d,t:x.t,txt,v:v?v.v:'',r:v?v.r:''}});
+}
+function planCfg(){return S.plan||{}}
+function planDays(){const p=planCfg();return Array.isArray(p.days)?p.days:[]}
+function planToday(){const p=planCfg();if(p.off)return null;const ds=planDays(),i=ds.findIndex(x=>x.d===TODAY);return i<0?null:{...ds[i],n:i+1,of:ds.length}}
+function planWidget(){const x=planToday();if(!x)return '';
+  return `<button class="votd plan" data-plan="${x.d}"><small>🕯️ ${esc(planCfg().title||'Plano')} · dia ${x.n} de ${x.of}</small><b class="plan-t">${esc(x.t)}</b>${x.v?`<span class="votd-t">“${esc(x.v)}”</span><b>${esc(x.r)}</b>`:''}<span class="plan-more">Ler a reflexão ›</span></button>`}
+function planRead(d){const ds=planDays(),i=ds.findIndex(x=>x.d===d);if(i<0)return;const x=ds[i];
+  const f=sheet(x.t,`<p class="muted small" style="margin:-6px 0 10px">${esc(planCfg().title||'')} · ${esc(niceDate(x.d))} · dia ${i+1} de ${ds.length}</p>
+    ${x.v?`<blockquote class="plan-v">“${esc(x.v)}”<b>${esc(x.r)}</b></blockquote>`:''}
+    <div class="plan-txt">${x.txt.split(/\n\n+/).filter((p,k)=>!(k===0&&x.v&&p.includes(x.v))).map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+    <div class="row" style="gap:8px;margin-top:10px">${i>0?`<button type="button" class="ghost" data-planread="${ds[i-1].d}">‹ Dia ${i}</button>`:''}<span class="spacer"></span>${i<ds.length-1&&ds[i+1].d<=TODAY?`<button type="button" class="ghost" data-planread="${ds[i+1].d}">Dia ${i+2} ›</button>`:''}</div>`);
+  f.addEventListener('click',e=>{const b=e.target.closest('[data-planread]');if(b)planRead(b.dataset.planread)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(b){e.preventDefault();planRead(b.dataset.plan)}});
+var PDFJS_V='3.11.174';
+function pdfjsLoad(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.min.js`;
+    s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.worker.min.js`;ok(window.pdfjsLib)};s.onerror=()=>ko(new Error('Não consegui carregar o leitor de PDF'));document.head.appendChild(s)})}
+function planSave(nc){S.plan=nc;if(S.db)S.db.doc('config/plan').set(nc).catch(handleWriteError);if(S.wall)renderWall()}
+function planSheet(){
+  const p=planCfg(),ds=planDays(),y=new Date().getFullYear();
+  const f=sheet('Plano de leitura',`<p class="muted small" style="margin:0">Na Moldura, no lugar do versículo do dia, aparece a leitura do plano nos dias que ele cobre (por exemplo, o Advento de 1 a 25 de dezembro). Nos outros dias volta o versículo. O PDF tem de ter cada dia com um título como “01 de dezembro - Emanuel”.</p>
+    ${ds.length?`<div class="w-card" style="margin:10px 0"><b>${esc(p.title||'Plano')}</b><div class="small muted">${ds.length} dias · ${esc(niceDate(ds[0].d))} a ${esc(niceDate(ds[ds.length-1].d))}${p.file?' · '+esc(p.file):''}</div>
+      <label class="cfg-tog" style="margin-top:8px"><span><b>Mostrar na Moldura</b><small>Em vez do versículo, nos dias do plano</small></span><input type="checkbox" role="switch" name="pl_on" ${p.off?'':'checked'}></label>
+      <details style="margin-top:6px"><summary class="small">Ver os dias</summary>${ds.map((x,i)=>`<button type="button" class="w-it" data-planread="${x.d}" style="width:100%;border:0;background:transparent;text-align:left"><span class="tm">${+x.d.slice(8)}/${+x.d.slice(5,7)}</span><span style="flex:1;min-width:0"><div class="tt">${esc(x.t)}</div><div class="ss">${esc(x.r||'')}</div></span></button>`).join('')}</details>
+      <button type="button" class="ghost danger" data-plandel style="margin-top:8px">Apagar plano</button></div>`:''}
+    <div class="two"><label class="field"><span>Nome do plano</span><input name="pl_t" value="${esc(p.title||'Advento')}"></label>
+    <label class="field"><span>Ano</span><input name="pl_y" type="number" min="2020" max="2100" value="${ds.length?+ds[0].d.slice(0,4):y}"></label></div>
+    <label class="ghost" style="cursor:pointer;display:inline-block">${ds.length?'Carregar outro PDF':'Escolher o PDF'}<input type="file" accept="application/pdf,.pdf" data-planpdf hidden></label>
+    <p class="small muted" data-planmsg></p>`,{saveLabel:'Guardar',onSave:f=>{if(!planDays().length)return;const on=f.elements.pl_on;planSave({...planCfg(),title:val(f,'pl_t')||planCfg().title,off:on?!on.checked:false});toast('Plano guardado')}});
+  const msg=f.querySelector('[data-planmsg]');
+  f.addEventListener('click',e=>{const r=e.target.closest('[data-planread]');if(r){planRead(r.dataset.planread);return}
+    const d=e.target.closest('[data-plandel]');if(!d)return;if(!d.dataset.armed){d.dataset.armed='1';d.textContent='Toca de novo para apagar';return}
+    S.plan={};if(S.db)S.db.doc('config/plan').delete().catch(handleWriteError);closeSheet();toast('Plano apagado');if(S.wall)renderWall()});
+  f.querySelector('[data-planpdf]').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;
+    msg.textContent='A ler o PDF…';
+    try{const lib=await pdfjsLoad();const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      const yr=+val(f,'pl_y')||y,days=planParse(await planLines(pdf),yr);
+      if(!days.length){msg.textContent='Não encontrei dias neste PDF. Cada dia tem de começar com um título como “01 de dezembro - Título”.';return}
+      const title=val(f,'pl_t')||file.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ');
+      planSave({title,file:file.name,off:false,days,at:new Date().toISOString()});
+      toast(days.length+' dias carregados · '+title);planSheet()}
+    catch(err){msg.textContent='Não consegui ler este PDF: '+(err&&err.message||err)}});
 }
