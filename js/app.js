@@ -223,6 +223,8 @@ function gcalOn(d){
       if(gOnly()&&m!=='all'&&isSchoolG(x,m)&&schoolOff(m,d))return;
       if(d<x.d||d>x.e)return;
       if(x.c&&/feriad/i.test(x.c)&&holidayOn(d))return;
+      // feriado nacional: a rotina que se repete com hora (escola, trabalho, treinos…) não acontece
+      if(holidayOn(d)&&!isVacG(x)&&(x.q==='school'||(x.r&&x.h)))return;
       // em férias, as atividades que se repetem (trabalho, aulas, treinos…) dessa pessoa não aparecem
       if(x.r&&!isVacG(x)){const ids=m==='all'?[]:[m];if(ids.length&&(vac[m]!==undefined?vac[m]:(vac[m]=onVacation(m,d))))return}
       const k=m+'|'+x.t+'|'+x.d+'|'+x.h;if(seen.has(k))return;seen.add(k);
@@ -331,6 +333,7 @@ function eventsOn(d){
     if(!e.date||!matches(e))return false;
     if(!localShown(e))return false;
     if(e.school&&whoList(e.who).every(m=>schoolOff(m,d)))return false;
+    if(holidayOn(d)&&e.time&&e.repeat==='weekly'&&e.date!==d)return false;
     if(e.date===d)return true;
     if(e.date>d)return false;
     if(e.repeat==='yearly')return e.date.slice(5)===d.slice(5);
