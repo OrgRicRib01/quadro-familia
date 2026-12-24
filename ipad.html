@@ -47,6 +47,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .ev .tt{-webkit-box-flex:1;-webkit-flex:1;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .who{font-size:13px;opacity:.7;margin-left:8px;white-space:nowrap}
 .none{opacity:.55;font-size:16px;padding:4px 2px}
+.radio{margin-top:16px}
+.radio small{display:block;font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:.7;margin-bottom:8px}
+.radio button{display:inline-block;background:rgba(255,255,255,.1);border-radius:999px;padding:9px 16px;margin:0 6px 8px 0;font-size:16px}
+.radio button.on{background:#f7c35f;color:#111;font-weight:600}
+.radio .rs{font-size:13px;opacity:.75}
 .foot{margin-top:auto;font-size:12px;opacity:.55;padding-top:12px}
 .foot button{text-decoration:underline;margin-left:10px}
 #ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:none}
@@ -73,6 +78,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <div class="wx" id="wx"></div>
     <div id="wm" class="wm"></div>
     <div id="plan"></div>
+    <div id="radio" class="radio"></div>
     <div class="foot"><span id="upd">A carregar…</span><button id="reload">Atualizar</button><button id="logout">Sair</button></div>
   </div>
   <div id="right"></div>
@@ -95,7 +101,7 @@ var HOME=location.protocol+'//'+location.host+location.pathname.replace(/[^\/]*$
 var COL=['#FB7185','#60A5FA','#FBBF24','#A78BFA','#34D399','#DB2777','#0891B2','#65A30D'];
 var DOW=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 var MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-var D={members:[],gcal:{},events:[],vacations:[],photos:[],plan:{},gonly:{},workmode:{},weather:null};
+var D={media:{},members:[],gcal:{},events:[],vacations:[],photos:[],plan:{},gonly:{},workmode:{},weather:null};
 var WX=null,TOK=null,photoI=0;
 
 function $(id){return document.getElementById(id)}
@@ -180,6 +186,7 @@ function loadAll(){
     if(!ok){loading=false;showLogin('');return}
     var jobs=[
       function(n){getDoc('config/family',function(e,o){if(!e&&o.members)D.members=o.members;n(e)})},
+      function(n){getDoc('config/media',function(e,o){D.media=o||{};n()})},
       function(n){getDoc('config/gonly',function(e,o){D.gonly=o||{};n()})},
       function(n){getDoc('config/workmode',function(e,o){D.workmode=o||{};n()})},
       function(n){getDoc('config/plan',function(e,o){D.plan=o||{};n()})},
@@ -275,7 +282,22 @@ function render(){
       h+='<div class="ev'+(past?' past':'')+'"><span class="tm">'+(e.h?esc(e.h):'Dia')+'</span><span class="dots">'+(e.ms[0]==='all'?'<i class="dot" style="background:#f7c35f"></i>':e.ms.slice(0,3).map(function(m){return '<i class="dot" style="background:'+colorOf(m)+'"></i>'}).join(''))+'</span><span class="tt">'+esc(e.t)+'</span><span class="who">'+esc(names(e.ms))+'</span></div>'});
     h+='</div>'}
   $('right').innerHTML=h;
+  if(!$('radio').innerHTML||!AU)drawRadio();
 }
+// ---------- rádio (o Safari do iOS toca HLS e MP3 sem bibliotecas) ----------
+var AU=null,RN=null,RST='';
+function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
+  rs.sort(function(a,b){var x=ord.indexOf(a.u),y=ord.indexOf(b.u);return (x<0?1e6:x)-(y<0?1e6:y)});return rs.slice(0,6)}
+function radioStop(){if(AU){try{AU.pause()}catch(e){}AU.removeAttribute('src');try{AU.load()}catch(e){}}RN=null;RST='';drawRadio()}
+function radioPlay(r,alt){
+  if(!AU){AU=document.createElement('audio');AU.preload='none';document.body.appendChild(AU);
+    AU.addEventListener('playing',function(){RST='';drawRadio()});
+    AU.addEventListener('waiting',function(){RST='A ligar…';drawRadio()});
+    AU.addEventListener('error',function(){if(RN&&!RN.alt&&RN.r.a){radioPlay(RN.r,true)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
+  RN={r:r,alt:!!alt};RST='A ligar…';AU.src=alt?r.a:r.u;try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+function drawRadio(){var rs=radios(),el=$('radio');if(!rs.length){el.innerHTML='';return}
+  el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
+  var bs=el.getElementsByTagName('button');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
 $('ovx').onclick=function(){$('ov').style.display='none'};
 $('ov').onclick=function(e){if(e.target===$('ov'))$('ov').style.display='none'};
 
