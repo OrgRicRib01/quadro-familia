@@ -52,6 +52,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .radio button{display:inline-block;background:rgba(255,255,255,.1);border-radius:999px;padding:9px 16px;margin:0 6px 8px 0;font-size:16px}
 .radio button.on{background:#f7c35f;color:#111;font-weight:600}
 .radio .rs{font-size:13px;opacity:.75}
+.tabs{margin-bottom:12px}
+.tabs button{font-size:16px;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.08);margin-right:6px}
+.tabs button.on{background:#f4f1ea;color:#111;font-weight:600}
+.sl button{font-size:15px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);margin:0 6px 8px 0}
+.sl button.on{background:#60A5FA;color:#0b1220;font-weight:600}
+.add{display:-webkit-box;display:-webkit-flex;display:flex;margin:4px 0 12px}
+.add input{-webkit-box-flex:1;-webkit-flex:1;flex:1;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#1b1e25;color:#fff;min-width:0}
+.add button{margin-left:8px;font-size:17px;padding:0 18px;border-radius:10px;background:#f7c35f;color:#111;font-weight:600}
+.it{display:block;width:100%;text-align:left;padding:11px 12px;margin-bottom:4px;background:rgba(255,255,255,.06);border-radius:10px;font-size:18px}
+.it .bx{display:inline-block;width:22px;height:22px;border:2px solid #888;border-radius:6px;margin-right:10px;vertical-align:-4px;text-align:center;font-size:15px;line-height:18px}
+.it.ok{opacity:.5;text-decoration:line-through}
+.it.ok .bx{background:#34D399;border-color:#34D399;color:#111}
 .foot{margin-top:auto;font-size:12px;opacity:.55;padding-top:12px}
 .foot button{text-decoration:underline;margin-left:10px}
 #ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:none}
@@ -101,7 +113,7 @@ var HOME=location.protocol+'//'+location.host+location.pathname.replace(/[^\/]*$
 var COL=['#FB7185','#60A5FA','#FBBF24','#A78BFA','#34D399','#DB2777','#0891B2','#65A30D'];
 var DOW=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 var MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-var D={media:{},members:[],gcal:{},events:[],vacations:[],photos:[],plan:{},gonly:{},workmode:{},weather:null};
+var D={tasks:[],shopLists:[],media:{},members:[],gcal:{},events:[],vacations:[],photos:[],plan:{},gonly:{},workmode:{},weather:null};
 var WX=null,TOK=null,photoI=0;
 
 function $(id){return document.getElementById(id)}
@@ -135,6 +147,14 @@ function dec(v){
   if('arrayValue' in v){var a=v.arrayValue.values||[],r=[];for(var i=0;i<a.length;i++)r.push(dec(a[i]));return r}
   return null;
 }
+function enc(v){
+  if(v===null||v===undefined)return {nullValue:null};
+  if(typeof v==='boolean')return {booleanValue:v};
+  if(typeof v==='number')return v%1===0?{integerValue:String(v)}:{doubleValue:v};
+  if(typeof v==='string')return {stringValue:v};
+  if(Object.prototype.toString.call(v)==='[object Array]'){var a=[];for(var i=0;i<v.length;i++)a.push(enc(v[i]));return {arrayValue:{values:a}}}
+  var f={};for(var k in v)if(k!=='id')f[k]=enc(v[k]);return {mapValue:{fields:f}}}
+function putDoc(path,obj,cb){withToken(function(ok){if(!ok){cb&&cb('sessão');return}req('PATCH',FS+'/'+path,{fields:enc(obj).mapValue.fields},function(e){cb&&cb(e)})})}
 function docObj(d){var o=dec({mapValue:{fields:d.fields||{}}});o.id=d.name.split('/').pop();return o}
 function getDoc(path,cb){req('GET',FS+'/'+path,null,function(e,j){cb(e===404?null:e,j&&j.fields?docObj(j):{})})}
 function list(col,cb,acc,tok){acc=acc||[];
@@ -186,6 +206,8 @@ function loadAll(){
     if(!ok){loading=false;showLogin('');return}
     var jobs=[
       function(n){getDoc('config/family',function(e,o){if(!e&&o.members)D.members=o.members;n(e)})},
+      function(n){getDoc('config/shopLists',function(e,o){D.shopLists=(o&&o.lists)||[];n()})},
+      function(n){list('tasks',function(e,a){if(!e)D.tasks=a;n()})},
       function(n){getDoc('config/media',function(e,o){D.media=o||{};n()})},
       function(n){getDoc('config/gonly',function(e,o){D.gonly=o||{};n()})},
       function(n){getDoc('config/workmode',function(e,o){D.workmode=o||{};n()})},
@@ -261,10 +283,35 @@ function wmOf(m,d){var c=(D.workmode||{})[m];if(!c||!c.on)return '';var mm=membe
   var mon=function(s){var x=parse(s);x.setDate(x.getDate()-dowMon(x));return x};
   var n=Math.round((mon(d)-mon(c.start||d))/(7*864e5)),i=((n%w.length)+w.length)%w.length;return (w[i]||[])[dowMon(parse(d))]||''}
 
+// ---------- compras (tarefas com list='Compras', como no Quadro) ----------
+var TAB=ls('ipad.tab')||'agenda',SHOP=ls('ipad.shop')||'';
+function shopLists(){return D.shopLists.length?D.shopLists:['Supermercado']}
+function curShop(){var l=shopLists();return l.indexOf(SHOP)>=0?SHOP:l[0]}
+function shopItems(st){return D.tasks.filter(function(t){return t.list==='Compras'&&(t.store||'Supermercado')===st})}
+function uid(){return 'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function shopToggle(id){for(var i=0;i<D.tasks.length;i++){var t=D.tasks[i];if(t.id!==id)continue;
+  t.done=!t.done;t.doneAt=t.done?today():'';render();
+  putDoc('tasks/'+id,t,function(e){if(e){t.done=!t.done;render();alert('Não foi possível guardar ('+e+').')}});return}}
+function shopAdd(){var inp=$('shopin'),txt=(inp.value||'').replace(/^\s+|\s+$/g,'');if(!txt)return;
+  var t={id:uid(),text:txt,list:'Compras',store:curShop(),due:'',who:['all'],done:false,doneAt:'',repeat:'',part:'',doneDates:[]};
+  D.tasks.push(t);inp.value='';render(true);putDoc('tasks/'+t.id,t,function(e){if(e){D.tasks.splice(D.tasks.indexOf(t),1);render();alert('Não foi possível guardar ('+e+').')}})}
+function shopHtml(){var st=curShop(),it=shopItems(st),open=it.filter(function(t){return !t.done}),got=it.filter(function(t){return t.done});
+  open.sort(function(a,b){return (a.text||'').localeCompare(b.text||'')});
+  var h='<div class="sl">'+shopLists().map(function(l){var n=shopItems(l).filter(function(t){return !t.done}).length;return '<button data-sl="'+esc(l)+'" class="'+(l===st?'on':'')+'">'+esc(l)+(n?' · '+n:'')+'</button>'}).join('')+'</div>';
+  h+='<div class="add"><input id="shopin" placeholder="Acrescentar a '+esc(st)+'…" autocomplete="off"><button id="shopadd">+</button></div>';
+  h+=open.length?open.map(function(t){return '<button class="it" data-tg="'+esc(t.id)+'"><span class="bx"></span>'+esc(t.text)+'</button>'}).join(''):'<div class="none">Nada por comprar 🎉</div>';
+  if(got.length)h+='<div class="dh" style="margin-top:14px">Comprados ('+got.length+')</div>'+got.slice(0,20).map(function(t){return '<button class="it ok" data-tg="'+esc(t.id)+'"><span class="bx">✓</span>'+esc(t.text)+'</button>'}).join('');
+  return h}
+function bindShop(){var r=$('right'),bs=r.getElementsByTagName('button');
+  for(var i=0;i<bs.length;i++){var b=bs[i];
+    if(b.getAttribute('data-tg'))b.onclick=function(){shopToggle(this.getAttribute('data-tg'))};
+    else if(b.getAttribute('data-sl'))b.onclick=function(){SHOP=this.getAttribute('data-sl');ls('ipad.shop',SHOP);render()}}
+  if($('shopadd')){$('shopadd').onclick=shopAdd;$('shopin').onkeydown=function(e){if(e.keyCode===13)shopAdd()}}}
+
 // ---------- desenho ----------
 function niceDay(d,i){var x=parse(d);return i===0?'Hoje':i===1?'Amanhã':DOW[x.getDay()]+', '+x.getDate()+' '+MES[x.getMonth()]}
 function names(ms){if(ms[0]==='all')return 'Todos';return ms.map(function(id){var m=member(id);return m?m.name:''}).filter(Boolean).join(', ')}
-function render(){
+function render(force){
   var T=today(),now=nowHM(),dt=new Date();
   $('clock').textContent=now;
   $('date').textContent=DOW[dt.getDay()]+', '+dt.getDate()+' de '+MES[dt.getMonth()];
@@ -273,7 +320,12 @@ function render(){
   var ds=(D.plan&&!D.plan.off&&D.plan.days)||[],pi=-1;for(var k=0;k<ds.length;k++)if(ds[k].d===T)pi=k;
   $('plan').innerHTML=pi<0?'':'<button class="card" id="planbtn" style="text-align:left;width:100%"><small>🕯️ '+esc(D.plan.title||'Plano')+' · dia '+(pi+1)+' de '+ds.length+'</small><div class="t">'+esc(ds[pi].t)+'</div>'+(ds[pi].v?'<div class="v">“'+esc(ds[pi].v)+'”</div><div class="r">'+esc(ds[pi].r)+'</div>':'')+'<div class="more">Ler a reflexão ›</div></button>';
   if(pi>=0)$('planbtn').onclick=function(){var x=ds[pi];$('ovc').innerHTML='<h2>'+esc(x.t)+'</h2>'+(x.v?'<p class="q">“'+esc(x.v)+'”<br><b>'+esc(x.r)+'</b></p>':'')+String(x.txt||'').split(/\n\n+/).filter(function(p,j){return !(j===0&&x.v&&p.indexOf(x.v)>=0)}).map(function(p){return '<p>'+esc(p)+'</p>'}).join('');$('ov').style.display='block';$('ov').querySelector('.box').scrollTop=0};
-  var h='';
+  var nOpen=D.tasks.filter(function(t){return t.list==='Compras'&&!t.done}).length;
+  var tabs='<div class="tabs"><button data-tab="agenda" class="'+(TAB==='agenda'?'on':'')+'">📅 Agenda</button><button data-tab="compras" class="'+(TAB==='compras'?'on':'')+'">🛒 Compras'+(nOpen?' · '+nOpen:'')+'</button></div>';
+  if(TAB==='compras'){var focus=document.activeElement&&document.activeElement.id==='shopin',val=focus?$('shopin').value:'';
+    if(focus&&!force)return; // não redesenhar enquanto se escreve
+    $('right').innerHTML=tabs+shopHtml();bindShop();if(focus){$('shopin').value=val;try{$('shopin').focus()}catch(e){}}bindTabs();if(!$('radio').innerHTML||!AU)drawRadio();return}
+  var h=tabs;
   for(var i=0;i<6;i++){var d=addDays(T,i),its=dayItems(d),hol=holidayOn(d);
     if(i>1&&!its.length&&!hol)continue;
     h+='<div class="day"><div class="dh'+(i===0?' today':'')+'">'+niceDay(d,i)+(hol?'<span class="hol">Feriado · '+esc(hol)+'</span>':'')+'</div>';
@@ -281,9 +333,11 @@ function render(){
     its.forEach(function(e){var past=i===0&&e.h&&(e.he||e.h)<now;
       h+='<div class="ev'+(past?' past':'')+'"><span class="tm">'+(e.h?esc(e.h):'Dia')+'</span><span class="dots">'+(e.ms[0]==='all'?'<i class="dot" style="background:#f7c35f"></i>':e.ms.slice(0,3).map(function(m){return '<i class="dot" style="background:'+colorOf(m)+'"></i>'}).join(''))+'</span><span class="tt">'+esc(e.t)+'</span><span class="who">'+esc(names(e.ms))+'</span></div>'});
     h+='</div>'}
-  $('right').innerHTML=h;
+  $('right').innerHTML=h;bindTabs();
   if(!$('radio').innerHTML||!AU)drawRadio();
 }
+function bindTabs(){var bs=$('right').querySelectorAll('[data-tab]');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){TAB=this.getAttribute('data-tab');ls('ipad.tab',TAB);render();if(TAB==='compras')loadTasks()}}
+function loadTasks(){withToken(function(ok){if(ok)list('tasks',function(e,a){if(!e){D.tasks=a;render()}})})}
 // ---------- rádio (o Safari do iOS toca HLS e MP3 sem bibliotecas) ----------
 var AU=null,RN=null,RST='';
 function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
@@ -305,6 +359,7 @@ $('ov').onclick=function(e){if(e.target===$('ov'))$('ov').style.display='none'};
 render();
 if(ls('ipad.rt')){loadAll();loadPhotos()}else showLogin('');
 setInterval(render,20000);
+setInterval(function(){if(TAB==='compras')loadTasks()},120000);
 setInterval(loadAll,10*60000);
 setInterval(loadWx,30*60000);
 setInterval(nextPhoto,60000);
