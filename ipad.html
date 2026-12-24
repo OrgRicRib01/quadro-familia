@@ -340,15 +340,21 @@ function bindTabs(){var bs=$('right').querySelectorAll('[data-tab]');for(var i=0
 function loadTasks(){withToken(function(ok){if(ok)list('tasks',function(e,a){if(!e){D.tasks=a;render()}})})}
 // ---------- rádio (o Safari do iOS toca HLS e MP3 sem bibliotecas) ----------
 var AU=null,RN=null,RST='';
+// A Rádio Comercial fica sempre em primeiro, com vários endereços para o caso de o iPad não aceitar algum.
+var COMERCIAL=['https://stream-hls.bauermedia.pt/comercial.aac/playlist.m3u8','https://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.mp3'];
 function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
-  rs.sort(function(a,b){var x=ord.indexOf(a.u),y=ord.indexOf(b.u);return (x<0?1e6:x)-(y<0?1e6:y)});return rs.slice(0,6)}
+  rs.sort(function(a,b){var x=ord.indexOf(a.u),y=ord.indexOf(b.u);return (x<0?1e6:x)-(y<0?1e6:y)});
+  var out=[],com=null;rs.forEach(function(r){var l=[r.u];if(r.a&&r.a!==r.u)l.push(r.a);var x={n:r.n,u:r.u,list:l};if(!com&&/comercial/i.test(r.n||'')&&!/kids|hits/i.test(r.n||''))com=x;else out.push(x)});
+  if(!com)com={n:'Rádio Comercial',u:'comercial',list:[]};
+  COMERCIAL.forEach(function(u){if(com.list.indexOf(u)<0)com.list.push(u)});
+  return [com].concat(out).slice(0,6)}
 function radioStop(){if(AU){try{AU.pause()}catch(e){}AU.removeAttribute('src');try{AU.load()}catch(e){}}RN=null;RST='';drawRadio()}
 function radioPlay(r,alt){
   if(!AU){AU=document.createElement('audio');AU.preload='none';document.body.appendChild(AU);
     AU.addEventListener('playing',function(){RST='';drawRadio()});
     AU.addEventListener('waiting',function(){RST='A ligar…';drawRadio()});
-    AU.addEventListener('error',function(){if(RN&&!RN.alt&&RN.r.a){radioPlay(RN.r,true)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
-  RN={r:r,alt:!!alt};RST='A ligar…';AU.src=alt?r.a:r.u;try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+    AU.addEventListener('error',function(){if(RN&&RN.i+1<RN.r.list.length){radioPlay(RN.r,RN.i+1)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
+  var i=alt||0;RN={r:r,i:i};RST='A ligar…';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
 function drawRadio(){var rs=radios(),el=$('radio');if(!rs.length){el.innerHTML='';return}
   el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
   var bs=el.getElementsByTagName('button');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
