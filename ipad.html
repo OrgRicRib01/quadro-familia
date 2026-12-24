@@ -358,7 +358,7 @@ function radioPlay(r,alt){
 function radioFail(){clearTimeout(RT);if(!RN)return;var n=RN.i+1;
   RN.fail=true;RST='Não tocou ('+n+' de '+RN.r.list.length+'). Toca outra vez para tentar outro endereço.';drawRadio()}
 function drawRadio(){var r=radios()[0],el=$('radio'),on=RN&&!RN.fail,next=RN&&RN.fail?(RN.i+1)%r.list.length:0;
-  el.innerHTML='<small>📻 Rádio</small><button id="rbtn" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+'Rádio Comercial'+(RN&&RN.fail?' · tentar outra vez':'')+'</button>'+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
+  el.innerHTML='<small>📻 Rádio</small><button id="rbtn" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+'Rádio Comercial'+(RN&&RN.fail?' · tentar outra vez':'')+'</button>'+(RST?'<div class="rs">'+esc(RST)+'</div>':'')+'<div class="rs" style="margin-top:6px">Se não tocar: <a href="http://stream-icy.bauermedia.pt/comercial.mp3" target="_blank" style="color:#f7c35f">abrir no leitor do iPad</a></div>';
   $('rbtn').onclick=function(){if(on)radioStop();else radioPlay(r,next)}}
 $('ovx').onclick=function(){$('ov').style.display='none'};
 $('ov').onclick=function(e){if(e.target===$('ov'))$('ov').style.display='none'};
