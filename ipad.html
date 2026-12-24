@@ -352,9 +352,10 @@ function radioStop(){if(AU){try{AU.pause()}catch(e){}AU.removeAttribute('src');t
 function radioPlay(r,alt){
   if(!AU){AU=document.createElement('audio');AU.preload='none';document.body.appendChild(AU);
     AU.addEventListener('playing',function(){RST='';drawRadio()});
-    AU.addEventListener('waiting',function(){RST='A ligar…';drawRadio()});
+    AU.addEventListener('waiting',function(){RST='A ligar… ('+(RN?RN.i+1:1)+' de '+(RN?RN.r.list.length:1)+')';drawRadio()});
+    AU.addEventListener('stalled',function(){if(RN&&!AU.currentTime&&RN.i+1<RN.r.list.length)radioPlay(RN.r,RN.i+1)});
     AU.addEventListener('error',function(){if(RN&&RN.i+1<RN.r.list.length){radioPlay(RN.r,RN.i+1)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
-  var i=alt||0;RN={r:r,i:i};RST='A ligar…';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+  var i=alt||0;RN={r:r,i:i};RST='A ligar… ('+(i+1)+' de '+r.list.length+')';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
 function drawRadio(){var rs=radios(),el=$('radio');if(!rs.length){el.innerHTML='';return}
   el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
   var bs=el.getElementsByTagName('button');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
