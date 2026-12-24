@@ -339,7 +339,7 @@ function render(force){
 function bindTabs(){var bs=$('right').querySelectorAll('[data-tab]');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){TAB=this.getAttribute('data-tab');ls('ipad.tab',TAB);render();if(TAB==='compras')loadTasks()}}
 function loadTasks(){withToken(function(ok){if(ok)list('tasks',function(e,a){if(!e){D.tasks=a;render()}})})}
 // ---------- rádio (o Safari do iOS toca HLS e MP3 sem bibliotecas) ----------
-var AU=null,RN=null,RST='';
+var AU=null,RN=null,RST='',RT=null;
 // A Rádio Comercial fica sempre em primeiro, com vários endereços para o caso de o iPad não aceitar algum.
 var COMERCIAL=['https://stream-hls.bauermedia.pt/comercial.aac/playlist.m3u8','https://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.mp3'];
 function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
@@ -348,14 +348,16 @@ function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
   if(!com)com={n:'Rádio Comercial',u:'comercial',list:[]};
   COMERCIAL.forEach(function(u){if(com.list.indexOf(u)<0)com.list.push(u)});
   return [com].concat(out).slice(0,6)}
-function radioStop(){if(AU){try{AU.pause()}catch(e){}AU.removeAttribute('src');try{AU.load()}catch(e){}}RN=null;RST='';drawRadio()}
+function radioStop(){clearTimeout(RT);if(AU){try{AU.pause()}catch(e){}AU.removeAttribute('src');try{AU.load()}catch(e){}}RN=null;RST='';drawRadio()}
 function radioPlay(r,alt){
   if(!AU){AU=document.createElement('audio');AU.preload='none';document.body.appendChild(AU);
-    AU.addEventListener('playing',function(){RST='';drawRadio()});
+    AU.addEventListener('playing',function(){clearTimeout(RT);RST='';drawRadio()});
     AU.addEventListener('waiting',function(){RST='A ligar… ('+(RN?RN.i+1:1)+' de '+(RN?RN.r.list.length:1)+')';drawRadio()});
     AU.addEventListener('stalled',function(){if(RN&&!AU.currentTime&&RN.i+1<RN.r.list.length)radioPlay(RN.r,RN.i+1)});
     AU.addEventListener('error',function(){if(RN&&RN.i+1<RN.r.list.length){radioPlay(RN.r,RN.i+1)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
-  var i=alt||0;RN={r:r,i:i};RST='A ligar… ('+(i+1)+' de '+r.list.length+')';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+  clearTimeout(RT);var i=alt||0;RN={r:r,i:i};
+  // se em 8 segundos não começar a tocar, passa ao endereço seguinte
+  RT=setTimeout(function(){if(RN&&RN.r===r&&RN.i===i){if(i+1<r.list.length)radioPlay(r,i+1);else{RST='Esta rádio não toca neste iPad.';drawRadio()}}},8000);RST='A ligar… ('+(i+1)+' de '+r.list.length+')';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
 function drawRadio(){var rs=radios(),el=$('radio');if(!rs.length){el.innerHTML='';return}
   el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
   var bs=el.getElementsByTagName('button');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
