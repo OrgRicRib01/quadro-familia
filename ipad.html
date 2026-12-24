@@ -341,7 +341,7 @@ function loadTasks(){withToken(function(ok){if(ok)list('tasks',function(e,a){if(
 // ---------- rádio (o Safari do iOS toca HLS e MP3 sem bibliotecas) ----------
 var AU=null,RN=null,RST='',RT=null;
 // A Rádio Comercial fica sempre em primeiro, com vários endereços para o caso de o iPad não aceitar algum.
-var COMERCIAL=['https://stream-hls.bauermedia.pt/comercial.aac/playlist.m3u8','https://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.aac','http://stream-icy.bauermedia.pt/comercial.mp3'];
+var COMERCIAL=['http://stream-icy.bauermedia.pt/comercial.mp3','https://stream-hls.bauermedia.pt/comercial.aac/playlist.m3u8','http://stream-icy.bauermedia.pt/comercial.aac','https://stream-icy.bauermedia.pt/comercial.aac'];
 function radios(){var m=D.media||{},rs=(m.radios||[]).slice(),ord=m.order||[];
   rs.sort(function(a,b){var x=ord.indexOf(a.u),y=ord.indexOf(b.u);return (x<0?1e6:x)-(y<0?1e6:y)});
   var out=[],com=null;rs.forEach(function(r){var l=[r.u];if(r.a&&r.a!==r.u)l.push(r.a);var x={n:r.n,u:r.u,list:l};if(!com&&/comercial/i.test(r.n||'')&&!/kids|hits/i.test(r.n||''))com=x;else out.push(x)});
@@ -353,14 +353,17 @@ function radioPlay(r,alt){
   if(!AU){AU=document.createElement('audio');AU.preload='none';document.body.appendChild(AU);
     AU.addEventListener('playing',function(){clearTimeout(RT);RST='';drawRadio()});
     AU.addEventListener('waiting',function(){RST='A ligar… ('+(RN?RN.i+1:1)+' de '+(RN?RN.r.list.length:1)+')';drawRadio()});
-    AU.addEventListener('stalled',function(){if(RN&&!AU.currentTime&&RN.i+1<RN.r.list.length)radioPlay(RN.r,RN.i+1)});
-    AU.addEventListener('error',function(){if(RN&&RN.i+1<RN.r.list.length){radioPlay(RN.r,RN.i+1)}else{RST='Esta rádio não toca neste iPad.';drawRadio()}})}
+    AU.addEventListener('error',function(){radioFail()});}
   clearTimeout(RT);var i=alt||0;RN={r:r,i:i};
-  // se em 8 segundos não começar a tocar, passa ao endereço seguinte
-  RT=setTimeout(function(){if(RN&&RN.r===r&&RN.i===i){if(i+1<r.list.length)radioPlay(r,i+1);else{RST='Esta rádio não toca neste iPad.';drawRadio()}}},8000);RST='A ligar… ('+(i+1)+' de '+r.list.length+')';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+  // o iOS só deixa começar o som num toque: se este endereço não tocar, aparece um botão para tentar o seguinte
+  RT=setTimeout(function(){if(RN&&RN.r===r&&RN.i===i&&!(AU.currentTime>0))radioFail()},10000);
+  RST='A ligar… ('+(i+1)+' de '+r.list.length+')';AU.src=r.list[i];try{var p=AU.play();if(p&&p.catch)p.catch(function(){})}catch(e){}drawRadio()}
+function radioFail(){clearTimeout(RT);if(!RN)return;var n=RN.i+1;
+  RN.fail=true;RST=n<RN.r.list.length?'O endereço '+n+' não tocou.':'Nenhum endereço tocou neste iPad.';drawRadio()}
 function drawRadio(){var rs=radios(),el=$('radio');if(!rs.length){el.innerHTML='';return}
-  el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+'</div>':'');
-  var bs=el.getElementsByTagName('button');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
+  el.innerHTML='<small>📻 Rádio</small>'+rs.map(function(r,i){var on=RN&&RN.r.u===r.u;return '<button data-ri="'+i+'" class="'+(on?'on':'')+'">'+(on?'■ ':'▶ ')+esc(r.n||'Rádio')+'</button>'}).join('')+(RST?'<div class="rs">'+esc(RST)+(RN&&RN.fail&&RN.i+1<RN.r.list.length?' <button id="rnext" style="font-size:14px;padding:6px 12px">Tentar o endereço '+(RN.i+2)+' de '+RN.r.list.length+'</button>':'')+'</div>':'');
+  var bs=el.getElementsByTagName('button');if($('rnext'))$('rnext').onclick=function(e){e.stopPropagation();radioPlay(RN.r,RN.i+1)};
+  for(var i=0;i<bs.length;i++)if(bs[i].id!=='rnext')bs[i].onclick=function(){var r=rs[+this.getAttribute('data-ri')];if(RN&&RN.r.u===r.u)radioStop();else radioPlay(r)}}
 $('ovx').onclick=function(){$('ov').style.display='none'};
 $('ov').onclick=function(e){if(e.target===$('ov'))$('ov').style.display='none'};
 
